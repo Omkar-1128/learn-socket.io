@@ -4,18 +4,33 @@ import { io } from "socket.io-client";
 const socket = io("http://localhost:8080");
 
 function App() {
-  const [name, setName] = useState(null);
+  const [name, setName] = useState(() => {
+    return localStorage.getItem("username") || null;
+  });
   const [currName, setCurrName] = useState("");
   const [message, setMessage] = useState("");
   const [msgArr, setMsgArr] = useState([]);
-  const [currRoomId, setCurrRoomId] = useState("");
-  const [roomId, setRoomId] = useState(null);
+  const [currRoomName, setCurrRoomName] = useState("");
+  // const [roomId, setRoomId] = useState(null);
+  const [roomName, setRoomName] = useState(null);
+  const [socketId, setSocketId] = useState("");
 
   function handleSubmit(e) {
     e.preventDefault();
-    socket.emit("message", { message, from: name, roomId });
+    // socket.emit("message", { message, from: name, roomId });
+    socket.emit("message", { message, from: name, roomName });
     setMessage("");
   }
+
+  useEffect(() => {
+    socket.on("connect", () => {
+      setSocketId(socket.id);
+    });
+
+    return () => {
+      socket.off("connect");
+    };
+  }, []);
 
   useEffect(() => {
     const receiveMessage = (data) => {
@@ -37,7 +52,7 @@ function App() {
     e.preventDefault();
 
     if (!currName.trim()) return;
-
+    localStorage.setItem("username", currName.trim());
     setName(currName.trim());
     setCurrName("");
   }
@@ -59,13 +74,18 @@ function App() {
   }
 
   function handleJoinRoom() {
-    if (!currRoomId.trim()) return;
+    if (!currRoomName.trim()) return;
 
-    setRoomId(currRoomId.trim());
+    const room = currRoomName.trim();
 
-    socket.emit("join-room", currRoomId.trim());
+    setRoomName(room);
 
-    setCurrRoomId("");
+    socket.emit("join-room", {
+      roomName: room,
+      name,
+    });
+
+    setCurrRoomName("");
   }
 
   return (
@@ -86,8 +106,10 @@ function App() {
         {/* Header */}
         <div className="card-header bg-primary text-white text-center fs-4 fw-bold">
           💬 Socket.IO Chat
-          <h6>Your Socket ID: {socket.id}</h6>
-          {roomId && <h6 className="text-warning">Current Room: {roomId}</h6>}
+          <h6>Your Socket ID: {socketId}</h6>
+          {roomName && (
+            <h6 className="text-warning">Current Room: {roomName}</h6>
+          )}
         </div>
 
         {/* Messages */}
@@ -152,9 +174,9 @@ function App() {
             type="text"
             id="room"
             className="form-control my-2"
-            placeholder="Enter Room ID"
-            value={currRoomId}
-            onChange={(e) => setCurrRoomId(e.target.value)}
+            placeholder="Enter Room Name"
+            value={currRoomName}
+            onChange={(e) => setCurrRoomName(e.target.value)}
           />
           <button
             className="btn btn-success"

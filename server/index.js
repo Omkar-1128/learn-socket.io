@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import { Server } from "socket.io";
 import { createServer } from "http";
+import { join } from "path";
 
 const app = express();
 const port = 8080;
@@ -26,23 +27,22 @@ io.on("connection", (socket) => {
   socket.on("message", (data) => {
     console.log(data);
 
-    // socket.broadcast.emit("receiveMSG", {
-    //   message: data.message,
-    //   socketId: socket.id,
-    // });
-    if (data.roomId) {
-      io.to(data.roomId).emit("receiveMSG", {
-        message: data.message,
-        socketId: socket.id,
-        from: data.from,
-      });
+    const payload = {
+      message: data.message,
+      socketId: socket.id,
+      from: data.from,
+    };
+
+    if (data.roomName) {
+      io.to(data.roomName).emit("receiveMSG", payload);
     } else {
-      io.emit("receiveMSG", {
-        message: data.message,
-        socketId: socket.id,
-        from: data.from,
-      });
+      io.emit("receiveMSG", payload);
     }
+  });
+
+  socket.on("join-room", (data) => {
+    socket.join(data.roomName);
+    console.log(`${data.name} join the room ${data.roomName}`);
   });
 
   socket.on("disconnect", () => {
